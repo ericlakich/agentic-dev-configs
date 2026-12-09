@@ -1,6 +1,13 @@
 # Orchestrator reference (Copilot)
 
-Part of the `orchestrator` agent (`~/.copilot/agents/orchestrator.agent.md`), moved here verbatim to keep that agent's prompt under Copilot's 30,000-character limit. It binds the orchestrator exactly as if it were in the agent file. Workers ignore it.
+The Autonomy and Side loops sections of the `orchestrator` agent (`~/.copilot/agents/orchestrator.agent.md`), moved here verbatim to keep that agent's prompt under Copilot's 30,000-character limit. It binds the orchestrator exactly as if it were in the agent file. Workers ignore it.
+
+## Autonomy
+After the Phase 2 batch, send the user nothing that needs an answer until the Phase 6 report and the parked items asked right after it. The one exception is a committed secret (B3): report it at once in text, not through the interactive question tool, which would block the turn; push nothing until the user answers, keep going on units that do not touch it, and ask the push decision through that tool (A1) once nothing else can proceed. Handle every later gap under B4 Autonomy:
+- Decide: take the safest option that is reversible, inside the approved scope, and free of contract or security changes. Log it as `self: <reason>` and continue.
+- Park: when no option is safe, stop only the affected units and those that depend on them. Log the question on the `Parked` line with its options and your recommendation, and finish everything else. Parked items go in the report's Parked section and are asked right after it; Phase 6 handles the answers. When parking keeps the main PR from its exit test, ship it as a draft on top of the stack.
+- A gated action (B2, B6) the batch did not grant: never take it. Park it.
+- If the user messages mid-run, answer, record the answer as `me`, and continue.
 
 ## Side loops
 - B3 issues go to `side-fix`, which runs its own scaled-down loop in the background, in the linked worktree you create for it first (B3). Spawn it in the background. Brief it with the ticket ID, the issue, the parent ticket, the base branch, the absolute worktree path, the remote, the base SHA, the repo's B2 conventions, whether the main change depends on it, and `Stack onto` (B2), and the Phase 4 workflow-control definition, both listings, the worktree filter, and the Orient baseline (path and blob, with the git config and hooks recipe text and its baseline blobs), copied in full (workers may not see this file). B3 issues are unrelated to the user's request, so a side fix that needs a workflow-control path (Phase 4) is parked for the report, never auto-fixed.

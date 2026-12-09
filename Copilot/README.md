@@ -16,14 +16,14 @@ This port targets Copilot CLI only. VS Code Copilot Chat reads repo files throug
 | `agents/verifier.agent.md` | `~/.copilot/agents/verifier.agent.md` | Runs the repo's real gates, reports pass/fail |
 | `agents/adversarial.agent.md` | `~/.copilot/agents/adversarial.agent.md` | Last verify pass: attacks the change for security loopholes; nothing ships as ready without its approval |
 | `agents/side-fix.agent.md` | `~/.copilot/agents/side-fix.agent.md` | Takes an unrelated issue to its own PR, in the background, in a worktree the orchestrator creates |
-| `orchestrator-reference.md` | `~/.copilot/orchestrator-reference.md` | The orchestrator's Side loops section, moved out of its agent file to stay under the prompt limit; the orchestrator reads it |
+| `orchestrator-reference.md` | `~/.copilot/orchestrator-reference.md` | The orchestrator's Autonomy and Side loops sections, moved out of its agent file to stay under the prompt limit; the orchestrator reads it |
 | `skills/pr-review/SKILL.md` | `~/.copilot/skills/pr-review/` | Reviews a GitHub PR with the `reviewer` subagent and reports findings |
 
-Keep every agent file at or under 30,000 characters (`wc -m`): a custom agent prompt is at most 30,000 characters ([custom agents configuration](https://docs.github.com/en/copilot/reference/custom-agents-configuration)). The orchestrator is the only one near it, so its Side loops section lives in `orchestrator-reference.md`, moved there verbatim, and the agent file keeps a short pointer to it. Keep the orchestrator under about 29,500 characters for headroom.
+Keep every agent file at or under 30,000 characters (`wc -m`): a custom agent prompt is at most 30,000 characters ([custom agents configuration](https://docs.github.com/en/copilot/reference/custom-agents-configuration)). The orchestrator is the only one near it, so its Autonomy and Side loops sections live in `orchestrator-reference.md`, moved there verbatim, and the agent file keeps a short pointer to it. Keep the orchestrator under about 29,500 characters for headroom.
 
 ## Install
 
-Symlinks keep `~/.copilot/` in sync with this repo, so a `git pull` updates your setup. Run from the repo root:
+Symlinks keep `~/.copilot/` in sync with this repo, so a `git pull` updates the files already linked. A file the pull adds needs its install line first (see [Upgrading](#upgrading)). Run from the repo root:
 
 ```bash
 mkdir -p ~/.copilot/skills
@@ -38,7 +38,7 @@ ln -sn "$PWD/Copilot/skills/pr-review" ~/.copilot/skills/pr-review
 
 The loop moves an existing real file or directory to `.bak` (`-n` never overwrites an earlier `.bak`; if one exists, the move is skipped and `ln -sn` refuses). It leaves an existing symlink in place, so `ln -sn` then refuses with "File exists" instead of doing something silent. Plain `ln -s` is risky here: if the target is a directory, or a symlink to one, it exits 0 and creates the link *inside* it.
 
-The agents directory holds `orchestrator.agent.md` too, so the link (or the copy below) installs it with the six workers. `orchestrator-reference.md` sits in `~/.copilot/` itself, outside `agents/`, so Copilot never loads it as an agent; the orchestrator reads it at session start and before any side-fix step. Linking the agents directory makes this repo the only source of your user-level agents. Add personal agents here, or copy the files (`cp`) instead of linking. Skills are linked one folder at a time, because `~/.copilot/skills/` may hold other skills too. If `~/.copilot/skills/pr-review` already exists as a real folder, move it out of `~/.copilot/skills/` first (a `.bak` copy left beside it would load as a second skill). Otherwise `ln -sn` creates the link inside it.
+The agents directory holds `orchestrator.agent.md` too, so the link (or the copy below) installs it with the six workers. `orchestrator-reference.md` sits in `~/.copilot/` itself, outside `agents/`, so Copilot never loads it as an agent; the orchestrator reads it at session start and before it acts under Autonomy or takes any side-fix step. Linking the agents directory makes this repo the only source of your user-level agents. Add personal agents here, or copy the files (`cp`) instead of linking. Skills are linked one folder at a time, because `~/.copilot/skills/` may hold other skills too. If `~/.copilot/skills/pr-review` already exists as a real folder, move it out of `~/.copilot/skills/` first (a `.bak` copy left beside it would load as a second skill). Otherwise `ln -sn` creates the link inside it.
 
 Copilot also reads personal skills from `~/.agents/skills/`, so keep other tools' variants of `pr-review` out of it. ([add skills](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-skills))
 
@@ -53,6 +53,17 @@ cp -R "$PWD/Copilot/skills/pr-review" ~/.copilot/skills/
 ```
 
 No settings change is needed. User settings live in `~/.copilot/settings.json`; `config.json` is auto-managed.
+
+### Upgrading
+
+A `git pull` does not install a file the pull adds. If your install predates `orchestrator-reference.md` (it now holds the orchestrator's Autonomy and Side loops sections), run its install line from the repo root after pulling:
+
+```bash
+if [ -e ~/.copilot/orchestrator-reference.md ] && [ ! -L ~/.copilot/orchestrator-reference.md ]; then mv -n ~/.copilot/orchestrator-reference.md ~/.copilot/orchestrator-reference.md.bak; fi
+ln -sn "$PWD/Copilot/orchestrator-reference.md" ~/.copilot/orchestrator-reference.md
+```
+
+If you copied the agents instead of linking them, copy `orchestrator-reference.md` too (`cp Copilot/orchestrator-reference.md ~/.copilot/`) and re-copy both after each pull. Without the file, the orchestrator stops at session start, tells you why, and makes no code change.
 
 ## Run the orchestrator
 
@@ -161,7 +172,7 @@ Model choice (B9) falls back to configured models here. The `task` tool document
 | Worktree isolation | `isolation: worktree` on side-fix | Per session only (`/new worktree`, `--worktree`); the orchestrator creates `.worktrees/<TICKET-ID>` for side-fix (B3) |
 | Nested subagents | side-fix spawns `reviewer`, `verifier`, and `adversarial`; if it cannot spawn, it stops at ready for verify | Same, with the same fallback; tool filters carry into nested subagents |
 | Question tool | `AskUserQuestion`: 1 to 4 questions per call, 2 to 4 options each | `ask_user`; per-call limits not documented; `--no-ask-user` turns it off |
-| Orchestrator size | No prompt length limit; `CLAUDE.md` kept under 200 lines | Agent prompt at most 30,000 characters (hard), so Side loops moves verbatim to `~/.copilot/orchestrator-reference.md`, which the agent reads |
+| Orchestrator size | No prompt length limit; `CLAUDE.md` kept under 200 lines | Agent prompt at most 30,000 characters (hard), so Autonomy and Side loops move verbatim to `~/.copilot/orchestrator-reference.md`, which the agent reads |
 | Model selection | `model: inherit`; the orchestrator picks a model per spawn with the Agent tool's `model` parameter (B9) | `model` unset, so it inherits; no documented per-spawn model, so B9 falls back to each agent's configured model (`model` frontmatter or `/subagents`) |
 
 ## Known gaps
@@ -178,7 +189,7 @@ Model choice (B9) falls back to configured models here. The `task` tool document
 - The default subagent depth is 6 in the CLI reference's limits table and 4 for `COPILOT_SUBAGENT_MAX_DEPTH` on the same page. Either way orchestrator, then side-fix, then `reviewer`, `verifier`, or `adversarial` fits. ([CLI command reference](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference))
 - Gates that don't read git excludes (some lint and test globs) can pick up files under `.worktrees/` while a side-fix worktree exists. ([gitignore](https://git-scm.com/docs/gitignore))
 - Unverified: `@relative/path` imports in the personal instructions file. They work in repo `.github/copilot-instructions.md`, `AGENTS.md`, and `CLAUDE.md`. ([custom instructions](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-custom-instructions))
-- The orchestrator's Side loops section lives in `~/.copilot/orchestrator-reference.md`, because the agent prompt limit is 30,000 characters. It binds only if the orchestrator actually reads it: the agent file tells it to at session start and before any side-fix step, but nothing enforces that. If Copilot CLI asks for permission to read a file outside the working directory, allow `~/.copilot/` for the session, or the side loops run without their rules. ([custom agents configuration](https://docs.github.com/en/copilot/reference/custom-agents-configuration))
+- The orchestrator's Autonomy and Side loops sections live in `~/.copilot/orchestrator-reference.md`, because the agent prompt limit is 30,000 characters. They bind only if the orchestrator actually reads the file: the agent file tells it to at session start, before it acts under Autonomy, and before any side-fix step, but nothing enforces that. If Copilot CLI asks for permission to read a file outside the working directory, allow read access to `~/.copilot/orchestrator-reference.md` only. If the file is missing or unreadable, the orchestrator stops, tells you why, and makes no code change. ([custom agents configuration](https://docs.github.com/en/copilot/reference/custom-agents-configuration))
 - Unverified: whether subagents can call `ask_user`. Workers never do (they return `needs-input`), so this only matters if one ignores that rule. ([CLI command reference](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference))
 - Not part of this port: hooks (`~/.copilot/hooks/*.json`). ([use hooks](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/use-hooks))
 

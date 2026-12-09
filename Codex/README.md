@@ -47,6 +47,19 @@ B0 and the orchestrator name `~/.codex/orchestrator.md` and `~/.codex/AGENTS.md`
 
 No setting is needed. Multi-agent is on by default.
 
+### Upgrading
+
+A `git pull` does not install a file the pull adds. If your install predates `orchestrator.md` (it now holds the orchestrator procedure, Part C), run its install lines from the repo root after pulling, and re-copy the role files:
+
+```bash
+CODEX_HOME="${CODEX_HOME:-$HOME/.codex}"
+if [ -e "$CODEX_HOME/orchestrator.md" ] && [ ! -L "$CODEX_HOME/orchestrator.md" ]; then mv "$CODEX_HOME/orchestrator.md" "$CODEX_HOME/orchestrator.md.bak"; fi
+ln -sn "$PWD/Codex/orchestrator.md" "$CODEX_HOME/orchestrator.md"
+cp Codex/agents/*.toml "$CODEX_HOME/agents/"
+```
+
+Without `orchestrator.md`, B0 has the main session stop, tell you why, and make no code change.
+
 ## Run the orchestrator
 
 Codex has no main-session role: a role applies only to a spawned or resumed session ([`child_config.rs`][child-config], [`role.rs`][role]). So the orchestrator is not a role file. It is `orchestrator.md` (Part C), and B0 makes every main session the orchestrator for a code change: it reads `~/.codex/orchestrator.md` and follows its body. Start a normal session:
