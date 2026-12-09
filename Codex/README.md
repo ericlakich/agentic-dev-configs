@@ -53,7 +53,7 @@ A `git pull` does not install a file the pull adds. If your install predates `or
 
 ```bash
 CODEX_HOME="${CODEX_HOME:-$HOME/.codex}"
-if [ -e "$CODEX_HOME/orchestrator.md" ] && [ ! -L "$CODEX_HOME/orchestrator.md" ]; then mv "$CODEX_HOME/orchestrator.md" "$CODEX_HOME/orchestrator.md.bak"; fi
+if [ -e "$CODEX_HOME/orchestrator.md" ] && [ ! -L "$CODEX_HOME/orchestrator.md" ]; then mv -n "$CODEX_HOME/orchestrator.md" "$CODEX_HOME/orchestrator.md.bak"; fi
 ln -sn "$PWD/Codex/orchestrator.md" "$CODEX_HOME/orchestrator.md"
 cp Codex/agents/*.toml "$CODEX_HOME/agents/"
 ```
