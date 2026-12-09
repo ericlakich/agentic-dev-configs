@@ -80,7 +80,7 @@ A plain session follows the same loop: AGENTS.md B0 tells a main session not run
 
 `AGENTS.md` has two parts:
 
-- **Part A (everywhere):** no guessing (gather context, then ask questions and permissions in one early batch), concise replies, and a precedence order: your instruction in the session, then a project workflow skill, then this file.
+- **Part A (everywhere):** no guessing (gather context, then ask questions and permissions in one early batch, through the `question` tool), concise replies, and a precedence order: your instruction in the session, then a project workflow skill, then this file.
 - **Part B (development):** every change gets a ticket, a `<TICKET-ID>/<slug>` branch, and a PR. The work runs as agentic loops (B4): gather context, act, check against ground truth, decide. A loop repeats until its exit test passes, its budget runs out, progress stalls, or it needs your input. Ground truth is outside the model: command output, test results, file content, or a verdict from an agent that did not write the code.
 
 The orchestrator runs the outer loop:
@@ -96,10 +96,11 @@ plan   -> you      the one question batch: questions, permissions, expected fork
 build  -> plan     a blocked unit whose fix fits the plan: re-plan
 verify -> build    in-scope findings and diff-caused gate failures become fix briefs; at most 3 fix rounds
 verify -> build    once review passes, adversarial findings become fix briefs too; from its first pass, every round
-                   counts against its budget of 3; the PR is ready only with its approval, otherwise it ships as a draft
+                   counts against its budget of 7; pass 1 is exhaustive, later passes attack only what changed since the last;
+                   the PR is ready only with its approval, otherwise it ships as a draft
 verify -> plan     a design-level finding: re-plan
 any    -> park     no safe option, exhausted budget, or stall: park the affected units, finish the rest,
-                   and ask in the report (B4 Autonomy); a safe, reversible gap is decided and logged
+                   list them in the report and ask right after it (B4 Autonomy); a safe, reversible gap is decided and logged
 ```
 
 Each phase hands bounded units to workers, and each worker runs its own inner loop:
@@ -115,23 +116,28 @@ build       implementer x N   red, green, check; at most 3 attempts per failing 
 verify      reviewer          fresh every round; findings R1, R2, ... marked closed, open, regressed, or disputed
             verifier          one pass per call; a failing gate re-runs once, a changed result is FLAKY
             adversarial       last, once review passes; fresh every pass; findings S1, S2, ... with exploit paths;
-                              local throwaway PoCs only (every shell command prompts); at most 3 rounds; the PR is ready only on its approval
+                              local throwaway PoCs only (every shell command prompts); pass 1 exhaustive, later passes incremental; at most 7 rounds;
+                              the PR is ready only on its approval
 ship        orchestrator      push, PR (stacked when there is more than one; every stack merge gets a verifier and a fresh
                               adversarial before it ships), move the ticket, link both ways;
                               merge bottom-up only if the batch granted it
 report      orchestrator      B7: short sections, each under 250 words where possible, with a merge-order table for stacks
 
 side issue  side-fix          own ticket, branch, and worktree; scaled-down loop to ready for verify; background when enabled
-            orchestrator      side-fix's verify loop (fresh reviewer every round, 3 fix rounds, then its own adversarial pass, 3 rounds), then its PR
+            orchestrator      side-fix's verify loop (fresh reviewer every round, 3 fix rounds, then its own adversarial pass, 7 rounds), then its PR
 ```
 
 Every worker report starts with `Status: <done|partial|blocked|needs-input> after <n> passes: <reason>`; a report without it counts as `partial`. Workers never ask you anything; they return `needs-input`, and the orchestrator decides it (if a safe, reversible option exists) or parks it for the report. The orchestrator keeps a ledger (B8) of budgets, units and their worker IDs (`task_id`), fix rounds, findings, side tickets, PRs in stack order, your answers, the decisions it made for you, and parked questions. It re-posts the ledger at every phase change except into the report, and rebuilds from it after a context reset.
 
-You hear from the orchestrator twice with something to answer: the question batch after Orient, and the B7 report. In between, it decides safe, reversible gaps itself and logs them, parks anything else, and finishes the rest. The only interrupt is a committed secret. When a session opens more than one PR into the same base, they form one stack (B2): side fixes at the bottom and the main PR on top, opened only after every side-fix has ended. Each PR targets the branch of the one below it, and the report's Merge order table says what to merge first.
+You hear from the orchestrator twice with something to answer: the question batch after Orient, and the parked items it asks right after the B7 report (an answer that unblocks parked work sends it back to finish that work under the remaining budgets and report again). In between, it decides safe, reversible gaps itself and logs them, parks anything else, and finishes the rest. The only interrupt is a committed secret. When a session opens more than one PR into the same base, they form one stack (B2): side fixes at the bottom and the main PR on top, opened only after every side-fix has ended. Each PR targets the branch of the one below it, and the report's Merge order table says what to merge first.
 
 The question batch covers workflow permissions (merge, deploys, new dependencies). OpenCode's own permission prompts are separate: a run still pauses on every `ask` rule, such as the `"*": ask` fallback in the explorer, reviewer, and adversarial bash maps, `"git -C *": ask` in side-fix's (answer it with "Allow once", see Known gaps), and anything your global `permission` config sets to `ask`. For an unattended run, allow the commands and tools the workflow uses (`git`, `gh`, your tracker's tools) under `permission` in your global `opencode.json`, and keep the B6 rails. An agent's own map is applied after your global rules, so its `ask` entries still prompt (see Known gaps); a repo override of that agent can change them (Per-repo overrides).
 
 Two gates protect the workflow itself. First, workflow-control paths (each AI tool's folder, such as `.opencode/`, `.agents/` and `.claude/`, `opencode.json`/`opencode.jsonc`, and instruction files such as `AGENTS.md` and `CLAUDE.md`) and git's own config and hooks are checked, best effort and after the fact (not a sandbox), each time an implementer returns and before every review. The question batch lists the ones the plan will touch, so you can approve them up front. An unapproved change that is incidental is removed by a fix brief: a file the session created is deleted and a tracked file that was clean before the session is restored, but a file that was already untracked, ignored, or changed before the session is never deleted, overwritten, or restored (a change to it is parked). An unapproved change the ticket needs is parked, and the main PR ships as a draft. An approved change to hooks, settings, MCP config, plugins, skills, commands, or the definition of an agent the loop spawns also makes it a draft; only approved plain instruction-file changes proceed. A change to your user-level config files, wherever they live, is parked; so is any change to the main checkout when the work runs in a separate worktree because that config lives in the repo. Second, a pre-existing security issue on a public repo is parked for the report with a private-advisory recommendation, never filed publicly.
+
+Every question comes through OpenCode's `question` tool (A1), not response text: one or more questions per call with no fixed count limits, a header of at most 30 characters, `multiple` for multi-select, and a free-text answer added automatically, with the recommendation first. Workers cannot be relied on to have it, which is why they return `needs-input`; only the orchestrator has `question: allow`. When the tool is unavailable or dismissed, for example in a non-interactive client, the orchestrator lists the questions in text and says why. If you override the orchestrator's `permission` block (Per-repo overrides), keep `question: allow`.
+
+OpenCode skips an instruction file larger than 512 KiB rather than truncating it ([source][src]: `packages/core/src/session/instructions.ts`, `MAX_BYTES`). `AGENTS.md` is about 28 KB, so there is room; keep additions well under that.
 
 Hard rails (B6) apply to every agent: no secrets, no `--no-verify`, no skipped tests, no force-push or history rewrites, no production changes without an explicit go-ahead.
 
