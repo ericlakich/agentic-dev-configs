@@ -122,7 +122,7 @@ Every hunk should be a tool mechanic:
 
 - Agent-file ports: the frontmatter.
 - Part C ports and `Codex/orchestrator.md`: the `## Part C` heading, a line limiting Part C to the main session, and every heading one level down.
-- Every port: the intro line (it names the global file), the Operating rules lines on the default prompt and on spawning and resuming, Side loops, the Orient lines that name the user-level config paths (Copilot's also name `orchestrator-reference.md`), the Phase 4 lines that name the tool's own folder, instruction files, and local settings file, and the Phase 2 and Phase 6 lines that name the interactive question tool. Most ports also change the background-workers line; where a worker can't be resumed, the resume lines in Phases 3 and 4 change too. Where the brief has no `Target` line (Codex, Gemini, OpenCode), the Phase 4 adversarial spawn line changes too.
+- Every port: the intro line (it names the global file), the Operating rules lines on the default prompt and on spawning and resuming, Side loops, the Orient lines that name the user-level config paths (Codex's also name `orchestrator.md`, Copilot's `orchestrator-reference.md`), the Phase 4 lines that name the tool's own folder, instruction files, and local settings file, and the Phase 2 and Phase 6 lines that name the interactive question tool. Most ports also change the background-workers line; where a worker can't be resumed, the resume lines in Phases 3 and 4 change too. Where the brief has no `Target` line (Codex, Gemini, OpenCode), the Phase 4 adversarial spawn line changes too.
 
 Diff the workers and skills file by file the same way, for example `diff Claude/skills/pr-review/SKILL.md Gemini/skills/pr-review/SKILL.md`.
 

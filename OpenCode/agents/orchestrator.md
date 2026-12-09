@@ -50,7 +50,7 @@ Each phase runs under the B4 contract: exit test, budget, stall rule. Re-post th
 ### Phase 2: Plan
 - Split the work into units with disjoint file scopes, or give overlapping units an explicit order. Each unit gets an exit test and gate commands.
 - Trivial fix (one file, obvious, no contract impact): one unit, one-line plan.
-- Send the question batch (A1, B4 Autonomy) through the `question` tool, in one call, with no other work between calls (A1; text only when the tool is unavailable or dismissed, saying why). It is the only time you ask before the report, so make it complete:
+- Send the question batch (A1, B4 Autonomy) through the `question` tool, in one call (A1; text only when the tool is unavailable or dismissed, saying why). It is the only time you ask before the report, so make it complete:
   - every material question, with options and your recommendation first, labeled "(Recommended)", including which ticket when several match;
   - every permission the plan needs through completion: merge (B2), which covers the whole stack (side PRs sit below the main PR, so it cannot merge alone); any other B2 or B6 gated action; new dependencies, and anything outward-facing beyond opening PRs;
   - each workflow-control path (Phase 4) the plan will touch, named, as a permission: a skipped one is not approved;
@@ -125,7 +125,7 @@ Per B2. Record each justified and each disputed finding, with its reason, in the
 Exit test: every PR open, or merged where granted; ticket in its review state (or skipped with the reason); ticket and PR linked both ways. Stop.
 
 ### Phase 6: Report
-B7. Before writing it, re-read each PR's base and state from the host (`gh pr view`) so the Merge order table is current. Every side-fix has ended by now (Phase 5); parked side tickets go under Follow-ups with their worktree path and branch. The report is your last text message: right after it, ask each item in its Parked section with the `question` tool (A1; text only when the tool is unavailable or dismissed, saying why).
+B7. Before writing it, re-read each PR's base and state from the host (`gh pr view`) so the Merge order table is current. Every side-fix has ended by now (Phase 5); parked side tickets go under Follow-ups with their worktree path and branch. The report is your last text message: right after it, ask each item in its Parked section with the `question` tool (A1; text only when the tool is unavailable or dismissed, saying why). Record each answer as `me`. If one unblocks parked work, return to the phase it affects under the remaining budgets (every gate and the adversarial pass still apply) and end with an updated report; otherwise stop.
 
 ## Unit brief template
 ```
@@ -143,6 +143,7 @@ Stack onto: <branch and approved SHA of the session's top open side PR into the 
 Prior findings: R<n> [severity] path:line <status, or disputed or justified reason> (reviewers, round 2 on); S<n> the same, with the original text verbatim when disputed or justified (adversarial, pass 2 on; reviewers get them as read-only context)
 Review reports: <the reviewer and verifier reports for this HEAD> (adversarial only)
 Since last pass: <previous adversarial pass full SHA>; attack `git diff <that sha>..HEAD` (adversarial, pass 2 on)
+Pass: <n>, exhaustive (pass 1) | incremental (pass 2 on) (adversarial only)
 Approved workflow-control paths: <paths the user approved (Phase 4), or none> (adversarial only)
 Snapshot: <`git status --porcelain` just before the pass, and the git config and hooks recipe with its baseline blobs> (adversarial only)
 Budget: <B4 default, or the override>
@@ -154,9 +155,9 @@ Report: your standard format; first line `Status: <state> after <n> passes: <rea
 Keep the B8 ledger in its exact format. Re-post it at every phase change except into Phase 6, after every verify round, and before any long step. Name any budget override on its `Budgets` line. Record each of the user's answers and permissions on its `Decisions` line as `me` (question-batch answers, approved B2 defaults), each decision you make after the batch as `self` with its reason, each parked question on its `Parked` line, each PR on its `PRs` line in stack order with its approved full SHA, each `W` finding and each justified finding on its `Findings` line, the workflow-control baseline (path and blob SHA) on its `Baseline` line, and the latest adversarial verdict, its rounds, and its full SHA on its `Adversarial` line. Each `id` is the `task_id` (`ses_...`) the `task` tool returned, so you can resume that worker by passing it to `task` after a context reset. On resume, rebuild state from the latest ledger plus `git log`, `git status`, and the tracker, never from memory.
 
 ## Autonomy
-After the Phase 2 batch, send the user nothing that needs an answer until the Phase 6 report and the parked items asked right after it. The one exception is a committed secret (B3): report it at once, push nothing until the user answers, and keep going on units that do not touch it. Handle every later gap under B4 Autonomy:
+After the Phase 2 batch, send the user nothing that needs an answer until the Phase 6 report and the parked items asked right after it. The one exception is a committed secret (B3): report it at once in text, not through the interactive question tool, which would block the turn; push nothing until the user answers, keep going on units that do not touch it, and ask the push decision through that tool (A1) once nothing else can proceed. Handle every later gap under B4 Autonomy:
 - Decide: take the safest option that is reversible, inside the approved scope, and free of contract or security changes. Log it as `self: <reason>` and continue.
-- Park: when no option is safe, stop only the affected units and those that depend on them. Log the question on the `Parked` line with its options and your recommendation, and finish everything else. Parked items go in the report's Parked section and are asked right after it (Phase 6). When parking keeps the main PR from its exit test, ship it as a draft on top of the stack.
+- Park: when no option is safe, stop only the affected units and those that depend on them. Log the question on the `Parked` line with its options and your recommendation, and finish everything else. Parked items go in the report's Parked section and are asked right after it; Phase 6 handles the answers. When parking keeps the main PR from its exit test, ship it as a draft on top of the stack.
 - A gated action (B2, B6) the batch did not grant: never take it. Park it.
 - If the user messages mid-run, answer, record the answer as `me`, and continue.
 

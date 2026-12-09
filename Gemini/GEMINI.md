@@ -6,8 +6,8 @@
 - Never fill a gap with a silent assumption. Missing fact, path, ID, value, or requirement: ask, in the batch below.
 - Gather context first, then ask everything in one batch, early: every question and every permission the work will need through completion. Do not drip questions mid-task.
 - Only ask when the answer changes what you produce. Otherwise proceed. A question I leave unanswered in the batch takes the default you proposed, which counts as my approval; a permission I leave unanswered is not granted.
-- Ask every question through the harness's interactive question tool, never in response text. In Gemini CLI that is `ask_user`: 1 to 4 questions per call, each of type `choice`, `text`, or `yesno`; a `choice` question takes 2 to 4 options and `multiSelect` when several can apply; "Other" free text is added automatically; a header of at most 16 characters; put the recommended option first, labeled "(Recommended)". A batch of more than 4 goes in consecutive calls with no other work between them. Workers return `needs-input` (B0) rather than call it. Only when the tool is unavailable (non-interactive runs and ACP mode remove it), list the questions in text and say why.
-- Development work, once that batch is answered: no more questions. A gap found later is decided and logged, or parked for the final report (B4, Autonomy).
+- Ask every question through the harness's interactive question tool, never in response text. In Gemini CLI that is `ask_user`: 1 to 4 questions per call, each of type `choice`, `text`, or `yesno`; a `choice` question takes 2 to 4 options and `multiSelect` when several can apply; a header of at most 16 characters; put the recommended option first, labeled "(Recommended)". A batch of more than 4 goes in consecutive calls with no other work between them. Workers return `needs-input` (B0) rather than call it. Only when the tool is unavailable (non-interactive runs and ACP mode remove it), list the questions in text and say why.
+- Development work, once that batch is answered: no more questions. A gap found later is decided and logged, or parked for the final report and asked right after it (B4 Autonomy, B7).
 - Separate what you verified from what you inferred, and say which is which.
 
 ### A2. Concise
@@ -92,7 +92,7 @@ A loop gathers context, acts, checks against ground truth, and decides, until an
   - Safe option exists (reversible, inside the approved scope, no contract or security change): take the safest one, log it on the ledger's `Decisions` line as `self`, and continue.
   - No safe option (irreversible, outward-facing beyond what I approved, a scope or public-contract change, a security call, a standards conflict (A3), a second re-plan), or a loop that ends on budget or stall: park the affected units and anything that depends on them, finish everything else, and list it in the report's Parked section with options and a recommendation, then ask it right after the report (B7). When parking keeps the main PR from its exit test, ship it as a draft with the parked items under "Risk and rollout".
   - A gated action (B2, B6) the batch did not grant is never taken. Park it.
-  - The one interrupt: a committed secret (B3). Tell me at once, push nothing until I answer, and keep going on units that do not touch it.
+  - The one interrupt: a committed secret (B3). Tell me at once in text, not through the interactive tool, which would block the turn; push nothing until I answer, keep going on units that do not touch it, and ask the push decision through the interactive tool once nothing else can proceed.
 - **Resume vs fresh.** A worker cannot be resumed: `invoke_agent` takes only an agent name and a prompt, and every call starts a fresh executor. In place of a resume, for the same worker's own unit (a fix pass, a narrowed goal, integration feedback), re-spawn it with its prior report and the findings in the brief. Spawn fresh, without its prior report, when independence matters (every reviewer or adversarial round) or when the worker stalled (its context is polluted; that spawn is the one re-brief).
 - **Outer loop.** The orchestrator runs these phases; Part C holds each phase's exit test, decision rules, and back-edges.
   0. Intake: not a code change -> answer under Part A; a PR review -> the `pr-review` skill; a code change -> the loop.
@@ -118,7 +118,7 @@ A loop gathers context, acts, checks against ground truth, and decides, until an
 - Never fabricate ticket IDs, file paths, API shapes, env values, or command output. Read it or ask.
 
 ### B7. Final report
-The session's last text message, written to be scanned. Use these sections in this order. Write bullets, one point each, the point first. Keep each section under 250 words where possible. Link to the PR, ticket, or file for detail; never paste logs, worker reports, or the ledger. Skip a section with nothing in it, except Parked. Right after the report, the orchestrator asks each parked item through the interactive question tool (A1), with its options and the recommendation first.
+The session's last text message, written to be scanned. Use these sections in this order. Write bullets, one point each, the point first. Keep each section under 250 words where possible. Link to the PR, ticket, or file for detail; never paste logs, worker reports, or the ledger. Skip a section with nothing in it, except Parked. Right after the report, the orchestrator asks each parked item through the interactive question tool (A1), with its options and the recommendation first. Each answer is recorded as `me`. If one unblocks parked work, the orchestrator returns to the phase it affects under the remaining budgets (every gate and the adversarial pass still apply) and ends with an updated report; otherwise it stops.
 
 ```
 ## <TICKET-ID>: <one-line outcome>
@@ -320,7 +320,7 @@ Per B2. Record each justified and each disputed finding, with its reason, in the
 Exit test: every PR open, or merged where granted; ticket in its review state (or skipped with the reason); ticket and PR linked both ways. Stop.
 
 #### Phase 6: Report
-B7. Before writing it, re-read each PR's base and state from the host (`gh pr view`) so the Merge order table is current. Every side-fix has ended by now (Phase 5); parked side tickets go under Follow-ups with their worktree path and branch. The report is your last text message: right after it, ask each item in its Parked section with `ask_user` (A1; text only when the tool is unavailable, saying why).
+B7. Before writing it, re-read each PR's base and state from the host (`gh pr view`) so the Merge order table is current. Every side-fix has ended by now (Phase 5); parked side tickets go under Follow-ups with their worktree path and branch. The report is your last text message: right after it, ask each item in its Parked section with `ask_user` (A1; text only when the tool is unavailable, saying why). Record each answer as `me`. If one unblocks parked work, return to the phase it affects under the remaining budgets (every gate and the adversarial pass still apply) and end with an updated report; otherwise stop.
 
 ### Unit brief template
 ```
@@ -337,6 +337,7 @@ Prior report: <the worker's last report> (re-spawns only)
 Stack onto: <branch and approved SHA of the session's top open side PR into the same base, or the base (no SHA)> (side-fix only)
 Prior findings: R<n> [severity] path:line <status, or disputed or justified reason> (reviewers, round 2 on); S<n> the same, with the original text verbatim when disputed or justified (adversarial, pass 2 on; reviewers get them as read-only context)
 Since last pass: <previous adversarial pass full SHA>; attack `git diff <that sha>..HEAD` (adversarial, pass 2 on)
+Pass: <n>, exhaustive (pass 1) | incremental (pass 2 on) (adversarial only)
 Review reports: <the reviewer and verifier reports for this HEAD> (adversarial only)
 Approved workflow-control paths: <paths the user approved (Phase 4), or none> (adversarial only, with the Phase 4 definition)
 Snapshot: <`git status --porcelain` just before the pass, and the git config and hooks recipe with its baseline blobs> (adversarial only)
@@ -349,9 +350,9 @@ Report: your standard format; first line `Status: <state> after <n> passes: <rea
 Keep the B8 ledger in its exact format. Re-post it at every phase change except into Phase 6, after every verify round, and before any long step. Name any budget override on its `Budgets` line. Record each of the user's answers and permissions on its `Decisions` line as `me` (question-batch answers, approved B2 defaults), each decision you make after the batch as `self` with its reason, each parked question on its `Parked` line, each PR on its `PRs` line in stack order with its approved full SHA, each `W` finding and each justified finding on its `Findings` line, the workflow-control baseline (path and blob SHA) on its `Baseline` line, and the latest adversarial verdict, its rounds, and its full SHA on its `Adversarial` line. Workers cannot be resumed (B9), so the ledger carries no worker `id`. On resume after a context reset, rebuild state from the latest ledger plus `git log`, `git status`, and the tracker, never from memory.
 
 ### Autonomy
-After the Phase 2 batch, send the user nothing that needs an answer until the Phase 6 report and the parked items asked right after it. The one exception is a committed secret (B3): report it at once, push nothing until the user answers, and keep going on units that do not touch it. Handle every later gap under B4 Autonomy:
+After the Phase 2 batch, send the user nothing that needs an answer until the Phase 6 report and the parked items asked right after it. The one exception is a committed secret (B3): report it at once in text, not through the interactive question tool, which would block the turn; push nothing until the user answers, keep going on units that do not touch it, and ask the push decision through that tool (A1) once nothing else can proceed. Handle every later gap under B4 Autonomy:
 - Decide: take the safest option that is reversible, inside the approved scope, and free of contract or security changes. Log it as `self: <reason>` and continue.
-- Park: when no option is safe, stop only the affected units and those that depend on them. Log the question on the `Parked` line with its options and your recommendation, and finish everything else. Parked items go in the report's Parked section and are asked right after it (Phase 6). When parking keeps the main PR from its exit test, ship it as a draft on top of the stack.
+- Park: when no option is safe, stop only the affected units and those that depend on them. Log the question on the `Parked` line with its options and your recommendation, and finish everything else. Parked items go in the report's Parked section and are asked right after it; Phase 6 handles the answers. When parking keeps the main PR from its exit test, ship it as a draft on top of the stack.
 - A gated action (B2, B6) the batch did not grant: never take it. Park it.
 - If the user messages mid-run, answer, record the answer as `me`, and continue.
 

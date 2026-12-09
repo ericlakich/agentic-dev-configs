@@ -7,7 +7,7 @@
 - Gather context first, then ask everything in one batch, early: every question and every permission the work will need through completion. Do not drip questions mid-task.
 - Only ask when the answer changes what you produce. Otherwise proceed. A question I leave unanswered in the batch takes the default you proposed, which counts as my approval; a permission I leave unanswered is not granted.
 - Ask every question through the harness's interactive question tool, never in response text. In OpenCode that is `question`: one or more questions per call with no fixed count limits, a header of at most 30 characters, `multiple` when several options can apply; free-text answers are added automatically; put the recommended option first, labeled "(Recommended)". Put a batch in one call. Workers do not call it; they return `needs-input` (B0). Only when the tool is unavailable or dismissed (a headless or non-interactive client, say), list the questions in text and say why.
-- Development work, once that batch is answered: no more questions. A gap found later is decided and logged, or parked for the final report (B4, Autonomy).
+- Development work, once that batch is answered: no more questions. A gap found later is decided and logged, or parked for the final report and asked right after it (B4 Autonomy, B7).
 - Separate what you verified from what you inferred, and say which is which.
 
 ### A2. Concise
@@ -94,7 +94,7 @@ A loop gathers context, acts, checks against ground truth, and decides, until an
   - Safe option exists (reversible, inside the approved scope, no contract or security change): take the safest one, log it on the ledger's `Decisions` line as `self`, and continue.
   - No safe option (irreversible, outward-facing beyond what I approved, a scope or public-contract change, a security call, a standards conflict (A3), a second re-plan), or a loop that ends on budget or stall: park the affected units and anything that depends on them, finish everything else, and list it in the report's Parked section with options and a recommendation, then ask it right after the report (B7). When parking keeps the main PR from its exit test, ship it as a draft with the parked items under "Risk and rollout".
   - A gated action (B2, B6) the batch did not grant is never taken. Park it.
-  - The one interrupt: a committed secret (B3). Tell me at once, push nothing until I answer, and keep going on units that do not touch it.
+  - The one interrupt: a committed secret (B3). Tell me at once in text, not through the interactive tool, which would block the turn; push nothing until I answer, keep going on units that do not touch it, and ask the push decision through the interactive tool once nothing else can proceed.
 - **Resume vs fresh.** Resume the same worker (it keeps its context) for its own unit: a fix pass, a narrowed goal, integration feedback. To resume, pass the `task_id` from its earlier result (`<task id="ses_..." ...>`) to the `task` tool; it continues the same child session with its history. An unknown ID silently starts a fresh session, so pass the exact ID. Spawn fresh when independence matters (every reviewer, verifier, or adversarial run) or when the worker stalled (its context is polluted; that spawn is the one re-brief). If a worker cannot be resumed, re-spawn it with its prior report and the findings in the brief.
 - **Outer loop.** The orchestrator runs these phases; `~/.config/opencode/agents/orchestrator.md` holds each phase's exit test, decision rules, and back-edges.
   0. Intake: not a code change -> answer under Part A; a PR review -> the `pr-review` skill; a code change -> the loop.
@@ -120,7 +120,7 @@ A loop gathers context, acts, checks against ground truth, and decides, until an
 - Never fabricate ticket IDs, file paths, API shapes, env values, or command output. Read it or ask.
 
 ### B7. Final report
-The session's last text message, written to be scanned. Use these sections in this order. Write bullets, one point each, the point first. Keep each section under 250 words where possible. Link to the PR, ticket, or file for detail; never paste logs, worker reports, or the ledger. Skip a section with nothing in it, except Parked. Right after the report, the orchestrator asks each parked item through the interactive question tool (A1), with its options and the recommendation first.
+The session's last text message, written to be scanned. Use these sections in this order. Write bullets, one point each, the point first. Keep each section under 250 words where possible. Link to the PR, ticket, or file for detail; never paste logs, worker reports, or the ledger. Skip a section with nothing in it, except Parked. Right after the report, the orchestrator asks each parked item through the interactive question tool (A1), with its options and the recommendation first. Each answer is recorded as `me`. If one unblocks parked work, the orchestrator returns to the phase it affects under the remaining budgets (every gate and the adversarial pass still apply) and ends with an updated report; otherwise it stops.
 
 ```
 ## <TICKET-ID>: <one-line outcome>
