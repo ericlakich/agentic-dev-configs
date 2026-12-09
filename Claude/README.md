@@ -18,6 +18,8 @@ This directory is the canonical version of the workflow. The other tool director
 | `agents/side-fix.md` | `~/.claude/agents/side-fix.md` | Takes an unrelated issue to its own PR in a background worktree |
 | `skills/pr-review/SKILL.md` | `~/.claude/skills/pr-review/` | Reviews a GitHub PR with the `reviewer` subagent and reports findings |
 
+Keep `CLAUDE.md` under 200 lines: Claude Code's [memory docs](https://code.claude.com/docs/en/memory) target under 200 lines per CLAUDE.md file, and startup warns when one runs over the recommended length. Fold new rules into existing bullets rather than adding lines.
+
 ## Install
 
 Symlinks keep `~/.claude/` in sync with this repo, so a `git pull` updates your setup. Run from the repo root:
@@ -66,7 +68,7 @@ Unverified: how the desktop app and IDE extensions handle the `agent` setting. I
 
 `CLAUDE.md` has two parts:
 
-- **Part A (everywhere):** no guessing (gather context, then ask questions and permissions in one early batch), concise replies, and a precedence order: your instruction in the session, then a project workflow skill, then this file.
+- **Part A (everywhere):** no guessing (gather context, then ask questions and permissions in one early batch, through `AskUserQuestion`), concise replies, and a precedence order: your instruction in the session, then a project workflow skill, then this file.
 - **Part B (development):** every change gets a ticket, a `<TICKET-ID>/<slug>` branch, and a PR. The work runs as agentic loops (B4): gather context, act, check against ground truth, decide. A loop repeats until its exit test passes, its budget runs out, progress stalls, or it needs your input. Ground truth is outside the model: command output, test results, file content, or a verdict from an agent that did not write the code.
 
 The orchestrator runs the outer loop:
@@ -82,10 +84,11 @@ plan   -> you      the one question batch: questions, permissions, expected fork
 build  -> plan     a blocked unit whose fix fits the plan: re-plan
 verify -> build    in-scope findings and diff-caused gate failures become fix briefs; at most 3 fix rounds
 verify -> build    once review passes, adversarial findings become fix briefs too; from its first pass, every round
-                   counts against its budget of 3; the PR is ready only with its approval, otherwise it ships as a draft
+                   counts against its budget of 7; pass 1 is exhaustive, later passes attack only what changed since the last;
+                   the PR is ready only with its approval, otherwise it ships as a draft
 verify -> plan     a design-level finding: re-plan
 any    -> park     no safe option, exhausted budget, or stall: park the affected units, finish the rest,
-                   and ask in the report (B4 Autonomy); a safe, reversible gap is decided and logged
+                   list them in the report and ask right after it (B4 Autonomy); a safe, reversible gap is decided and logged
 ```
 
 Each phase hands bounded units to workers, and each worker runs its own inner loop:
@@ -101,23 +104,26 @@ build       implementer x N   red, green, check; at most 3 attempts per failing 
 verify      reviewer          fresh every round; findings R1, R2, ... marked closed, open, regressed, or disputed
             verifier          one pass per call; a failing gate re-runs once, a changed result is FLAKY
             adversarial       last, once review passes; fresh every pass; findings S1, S2, ... with exploit paths;
-                              local throwaway PoCs only; at most 3 rounds; the PR is ready only on its approval
+                              local throwaway PoCs only; pass 1 exhaustive, later passes incremental; at most 7 rounds;
+                              the PR is ready only on its approval
 ship        orchestrator      push, PR (stacked when there is more than one; every stack merge gets a verifier and a fresh
                               adversarial before it ships), move the ticket, link both ways;
                               merge bottom-up only if the batch granted it
 report      orchestrator      B7: short sections, each under 250 words where possible, with a merge-order table for stacks
 
 side issue  side-fix          own ticket, branch, worktree, and PR; scaled-down loop with its own adversarial pass,
-                              3 rounds each, background; its PR counts only on the orchestrator's own adversarial approve,
+                              3 fix and 7 adversarial rounds, background; its PR counts only on the orchestrator's own adversarial approve,
                               and side-fix opens it only after that
                               cannot spawn: stops at ready for verify; the orchestrator verifies and ships it
 ```
 
 Every worker report starts with `Status: <done|partial|blocked|needs-input> after <n> passes: <reason>`; a report without it counts as `partial`. Workers never ask you anything; they return `needs-input`, and the orchestrator decides it (if a safe, reversible option exists) or parks it for the report. The orchestrator keeps a ledger (B8) of budgets, units and their worker IDs, fix rounds, findings, side tickets, PRs in stack order, your answers, the decisions it made for you, and parked questions. It re-posts the ledger at every phase change except into the report, and rebuilds from it after a context reset.
 
-You hear from the orchestrator twice with something to answer: the question batch after Orient, and the B7 report. In between, it decides safe, reversible gaps itself and logs them, parks anything else, and finishes the rest. The only interrupt is a committed secret. When a session opens more than one PR into the same base, they form one stack (B2): side fixes at the bottom and the main PR on top, opened only after every side-fix has ended. Each PR targets the branch of the one below it, and the report's Merge order table says what to merge first.
+You hear from the orchestrator twice with something to answer: the question batch after Orient, and the parked items it asks right after the B7 report. In between, it decides safe, reversible gaps itself and logs them, parks anything else, and finishes the rest. The only interrupt is a committed secret. When a session opens more than one PR into the same base, they form one stack (B2): side fixes at the bottom and the main PR on top, opened only after every side-fix has ended. Each PR targets the branch of the one below it, and the report's Merge order table says what to merge first.
 
 Two gates protect the workflow itself. First, workflow-control paths (each AI tool's folder, such as `.claude/`, its agent files and MCP config, and instruction files such as `CLAUDE.md` and `AGENTS.md`) and git's own config and hooks are checked each time an implementer returns and before every review. The check is best effort, not a sandbox: it catches changes after the fact, and anything it misses can still run. The question batch lists the ones the plan will touch, so you can approve them up front. An unapproved change that is incidental is removed by a fix brief: a file the session created is deleted and a tracked file that was clean before the session is restored, but a file that was already untracked, ignored, or changed before the session is never deleted, overwritten, or restored (a change to it is parked). An unapproved change the ticket needs is parked, and the main PR ships as a draft. An approved change to hooks, settings, MCP config, skills, commands, or the definition of an agent the loop spawns also makes it a draft; only approved plain instruction-file changes proceed. Permission rules added to your local settings file are listed in the report for you to review. A change to your user-level config files, wherever they live, is parked; so is any change to the main checkout when the work runs in a separate worktree because that config lives in the repo. Second, a pre-existing security issue on a public repo is parked for the report with a private-advisory recommendation, never filed publicly.
+
+Every question comes through Claude Code's `AskUserQuestion` tool (A1), not response text: up to 4 questions per call with 2 to 4 options each, the recommendation first, so a larger batch arrives as consecutive calls. Subagents cannot call it, which is why workers return `needs-input`. When the tool is unavailable, for example in a headless run, the orchestrator lists the questions in text and says why. If you add a `tools` line to the orchestrator (below), keep `AskUserQuestion` in it.
 
 The question batch covers workflow permissions (merge, deploys, new dependencies). Claude Code's own tool-permission prompts are separate: a run still pauses on any command or MCP tool your settings do not allow. For an unattended run, allow the commands the workflow uses (`git`, `gh`, your tracker's MCP tools) in `permissions.allow`, and keep the B6 rails.
 
