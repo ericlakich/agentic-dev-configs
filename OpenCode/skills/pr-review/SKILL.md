@@ -18,6 +18,7 @@ The value of this skill is an independent, evidence-backed review in the same fo
 - **Review only.** This skill does not create tickets (B2) or spawn `side-fix` (B3). Unrelated problems go under "Noticed, out of scope" in the report.
 - **Secrets.** A committed secret in the diff is a blocker. Give its location only, never the value, and say it needs rotation, not just removal.
 - **Customer data.** If the diff adds customer PII or other regulated personal data (fixtures, logs, test data), flag it once as a finding with its location, and never quote it in the report or in a posted comment.
+- **Ask through the question tool.** Every question and approval in this skill goes through the interactive question tool (Tool notes), never in response text. Only when it is unavailable or dismissed, ask in text and say why.
 - **AGENTS.md applies.** A1 (no guessing; ask in one batch), B5 (evidence for "done"), and B6 (hard rails).
 
 ## Inputs
@@ -84,7 +85,7 @@ A PR number, a PR URL, or nothing (use the PR for the current branch). If none r
 9. **Post, only if I ask.**
    - Draft the review: the event, a summary body, and inline comments. Inline comments go only on lines inside the diff's hunks (`side: RIGHT` on the PR head). Findings anywhere else go in the body, because GitHub rejects the whole review if one comment lands outside the diff.
    - The event follows the verdict: "request changes" is `REQUEST_CHANGES`, anything else is `COMMENT`. GitHub rejects approve and request-changes on your own PR, so if `author.login` equals `gh api user --jq .login`, post as a comment.
-   - Write the draft to a temp directory outside the repo. Show me the target `<pr-url>` and the exact text, and post only after a clear yes.
+   - Write the draft to a temp directory outside the repo. Show me the target `<pr-url>` and the exact text, then ask for approval with the question tool, and post only after a clear yes.
    - Summary only:
      ```
      gh pr review <pr-url> --comment --body-file <file>
@@ -118,5 +119,6 @@ The verdict is the review's recommendation. It is not a GitHub approval.
 
 ## Tool notes
 
+- The question tool is `question`: one or more questions per call, a header of at most 30 characters, the recommended option first, labeled "(Recommended)".
 - Spawn `reviewer` and `verifier` with the `task` tool; each runs in a fresh child session.
 - The reviewer's bash map allows `git show`, `git diff`, `git grep`, `git log`, `git blame`, `git cat-file`, and `git ls-tree`, so reading the PR from the object store rarely prompts. `git grep` with an uppercase `O` after a dash (for example `git grep -n TODO <sha>`) does prompt; answer with "Allow once".
