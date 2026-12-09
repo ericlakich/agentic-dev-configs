@@ -10,7 +10,7 @@ User-level configuration for AI coding agents, one directory per tool. Each dire
 | [`Codex/`](Codex/) | OpenAI Codex | `~/.codex/AGENTS.md` (orchestrator: `~/.codex/orchestrator.md`) | `~/.codex/agents/*.toml` | `~/.codex/skills/` |
 | [`Cursor/`](Cursor/) | Cursor | Settings → Customize → Rules | `~/.cursor/agents/*.md` | `~/.cursor/skills/` |
 | [`Gemini/`](Gemini/) | Gemini CLI | `~/.gemini/GEMINI.md` | `~/.gemini/agents/*.md` | `~/.gemini/skills/` |
-| [`Copilot/`](Copilot/) | GitHub Copilot CLI | `~/.copilot/copilot-instructions.md` | `~/.copilot/agents/*.agent.md` | `~/.copilot/skills/` |
+| [`Copilot/`](Copilot/) | GitHub Copilot CLI | `~/.copilot/copilot-instructions.md` (orchestrator Side loops: `~/.copilot/orchestrator-reference.md`) | `~/.copilot/agents/*.agent.md` | `~/.copilot/skills/` |
 | [`OpenCode/`](OpenCode/) | OpenCode | `~/.config/opencode/AGENTS.md` | `~/.config/opencode/agents/*.md` | `~/.config/opencode/skills/` |
 
 `Claude/README.md` explains the workflow in full. Each port's README has install steps, a table of differences from Claude, and known gaps. Install only the tools you use.
@@ -89,7 +89,7 @@ Five fallbacks cover the gaps:
 
 `Claude/` is the canonical version. Change it first, then carry the same change into each port.
 
-The ports keep Claude's section numbers (A1 to A3, B0 to B9) and wording, so a diff shows only the tool-specific adaptations. From the repo root, compare Part A and Part B of each global file:
+The ports keep Claude's section numbers (A1 to A3, B0 to B9) and wording, so a diff shows only the tool-specific adaptations. From the repo root, compare Part A and Part B of each global file (Codex's `AGENTS.md` has no `## Part C` heading, so its range runs to the end of the file, which is fine):
 
 ```bash
 for f in Codex/AGENTS.md Cursor/user-rules.md Gemini/GEMINI.md Copilot/copilot-instructions.md OpenCode/AGENTS.md; do
@@ -99,6 +99,7 @@ done
 
 Expect hunks only here:
 
+- A1: the line that names the tool's interactive question tool and its limits.
 - A3, B1, and B8: instruction file names and the instruction chain.
 - B0: the line that says where the orchestrator runs and is defined, and the plain-session line. Codex also changes the worker line.
 - B3: the side-fix bullet.
@@ -106,22 +107,22 @@ Expect hunks only here:
 - B7: the local-settings bullet, dropped in ports whose tool writes no repo-level settings file (Codex, Cursor, Copilot, OpenCode).
 - B9: the intro line, the tool notes, in some ports the `orchestrator` and `side-fix` rows, and, where side-fix can't spawn or can't pick a model (Codex, Copilot, Gemini, OpenCode), the Model choice intro line. In Part C ports (Cursor, Gemini), the last hunk combines B9's changes with the `## Part C` heading.
 
-Then compare the orchestrator. Part C ports (Cursor, Gemini) hold it at the end of the global file; Codex holds it in `Codex/orchestrator.md`, which keeps the Part C heading structure; Copilot and OpenCode have an agent file:
+Then compare the orchestrator. Part C ports (Cursor, Gemini) hold it at the end of the global file; Codex holds it in `Codex/orchestrator.md`, which keeps the Part C heading structure; Copilot and OpenCode have an agent file. Copilot keeps its Side loops section verbatim in `Copilot/orchestrator-reference.md`, so its diff puts that section back in place of the agent file's pointer:
 
 ```bash
 for f in Codex/orchestrator.md Cursor/user-rules.md Gemini/GEMINI.md; do
   echo "== $f"; diff <(sed '1,/^---$/d' Claude/agents/orchestrator.md) <(sed -n '/^## Part C/,$p' "$f")
 done
-for f in Copilot/agents/orchestrator.agent.md OpenCode/agents/orchestrator.md; do
-  echo "== $f"; diff Claude/agents/orchestrator.md "$f"
-done
+echo "== Copilot/agents/orchestrator.agent.md + Copilot/orchestrator-reference.md"
+diff <(sed '1,/^---$/d' Claude/agents/orchestrator.md) <(sed '1,/^---$/d' Copilot/agents/orchestrator.agent.md | sed '/^## Side loops/,$d'; sed -n '/^## Side loops/,$p' Copilot/orchestrator-reference.md)
+echo "== OpenCode/agents/orchestrator.md"; diff Claude/agents/orchestrator.md OpenCode/agents/orchestrator.md
 ```
 
 Every hunk should be a tool mechanic:
 
 - Agent-file ports: the frontmatter.
 - Part C ports and `Codex/orchestrator.md`: the `## Part C` heading, a line limiting Part C to the main session, and every heading one level down.
-- Every port: the intro line (it names the global file), the Operating rules lines on the default prompt and on spawning and resuming, Side loops, the Orient lines that name the user-level config paths, and the Phase 4 lines that name the tool's own folder, instruction files, and local settings file. Most ports also change the background-workers line; where a worker can't be resumed, the resume lines in Phases 3 and 4 change too. Where the brief has no `Target` line (Codex, Gemini, OpenCode), the Phase 4 adversarial spawn line changes too.
+- Every port: the intro line (it names the global file), the Operating rules lines on the default prompt and on spawning and resuming, Side loops, the Orient lines that name the user-level config paths (Copilot's also name `orchestrator-reference.md`), the Phase 4 lines that name the tool's own folder, instruction files, and local settings file, and the Phase 2 and Phase 6 lines that name the interactive question tool. Most ports also change the background-workers line; where a worker can't be resumed, the resume lines in Phases 3 and 4 change too. Where the brief has no `Target` line (Codex, Gemini, OpenCode), the Phase 4 adversarial spawn line changes too.
 
 Diff the workers and skills file by file the same way, for example `diff Claude/skills/pr-review/SKILL.md Gemini/skills/pr-review/SKILL.md`.
 
@@ -138,7 +139,7 @@ Checked against docs and source in December 2026:
 
 - Claude Code: `CLAUDE.md` under 200 lines (soft; the memory docs' target, and startup warns over the recommended length).
 - Codex: the docs count the global `AGENTS.md` toward `project_doc_max_bytes` (32 KiB default), although codex-rs reads it in full. The port keeps it under 32 KiB and moves Part C to `Codex/orchestrator.md`.
-- Copilot: a custom agent prompt is at most 30,000 characters (hard; custom agents configuration docs), so the Copilot orchestrator stays under it.
+- Copilot: a custom agent prompt is at most 30,000 characters (hard; custom agents configuration docs). The port keeps the orchestrator under it by moving Side loops verbatim to `Copilot/orchestrator-reference.md`, which the agent reads at session start.
 - OpenCode: an instruction file over 512 KiB is skipped (source).
 - Cursor: keep rule files under 500 lines (best practice).
 - Gemini CLI: none documented.
