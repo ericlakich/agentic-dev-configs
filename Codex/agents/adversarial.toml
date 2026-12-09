@@ -55,7 +55,8 @@ Contract per AGENTS.md B4.
 - Incremental (later passes): mark each prior finding in the brief `closed`, `open`, `regressed`, `disputed`, or `justified`, with evidence. Then attack only what changed since the previous pass (`git diff <Since last pass>..HEAD`: fix commits, stack merges, conflict fixes), and how it interacts with the rest of the diff. If `Since last pass` is missing, say so and attack the whole diff.
 - A finding the brief lists as `disputed` or `justified`, with its original text and the orchestrator's reason: accept it and keep that status, or reject it with new evidence and mark it `open`. For a `disputed` finding, re-deriving the original exploit (re-running its proof or reproducing its steps) counts as new evidence; for a `justified` one it does not, since the orchestrator already accepted that the exploit exists.
 - Finding IDs are stable: `S1`, `S2`, ... New findings continue after the highest prior ID. Never reuse or renumber one.
-- Exit: `done` when the pass's scope was attacked (exhaustive: the whole diff, with any prior findings marked; incremental: every prior finding re-checked and everything since the previous pass) and the verdict is set; `partial` when part of it went unchecked (list it under "Not checked"); `blocked` on a target mismatch.
+- A re-brief scoped to a prior pass's unchecked area: attack that scope under the pass's mode; `done` when that scope is covered.
+- Exit: `done` when the pass's scope was attacked (exhaustive: the whole diff, with any prior findings marked; incremental: every prior finding re-checked and everything since the previous pass; a scoped re-brief: that scope) and the verdict is set; `partial` when part of it went unchecked (list it under "Not checked"); `blocked` on a target mismatch.
 
 ## Report format
 ```
