@@ -16,7 +16,10 @@ This port targets Copilot CLI only. VS Code Copilot Chat reads repo files throug
 | `agents/verifier.agent.md` | `~/.copilot/agents/verifier.agent.md` | Runs the repo's real gates, reports pass/fail |
 | `agents/adversarial.agent.md` | `~/.copilot/agents/adversarial.agent.md` | Last verify pass: attacks the change for security loopholes; nothing ships as ready without its approval |
 | `agents/side-fix.agent.md` | `~/.copilot/agents/side-fix.agent.md` | Takes an unrelated issue to its own PR, in the background, in a worktree the orchestrator creates |
+| `orchestrator-reference.md` | `~/.copilot/orchestrator-reference.md` | The orchestrator's Side loops section, moved out of its agent file to stay under the prompt limit; the orchestrator reads it |
 | `skills/pr-review/SKILL.md` | `~/.copilot/skills/pr-review/` | Reviews a GitHub PR with the `reviewer` subagent and reports findings |
+
+Keep every agent file at or under 30,000 characters (`wc -m`): a custom agent prompt is at most 30,000 characters ([custom agents configuration](https://docs.github.com/en/copilot/reference/custom-agents-configuration)). The orchestrator is the only one near it, so its Side loops section lives in `orchestrator-reference.md`, moved there verbatim, and the agent file keeps a short pointer to it. Keep the orchestrator under about 29,500 characters for headroom.
 
 ## Install
 
@@ -24,17 +27,18 @@ Symlinks keep `~/.copilot/` in sync with this repo, so a `git pull` updates your
 
 ```bash
 mkdir -p ~/.copilot/skills
-for p in ~/.copilot/copilot-instructions.md ~/.copilot/agents; do
+for p in ~/.copilot/copilot-instructions.md ~/.copilot/orchestrator-reference.md ~/.copilot/agents; do
   if [ -e "$p" ] && [ ! -L "$p" ]; then mv -n "$p" "$p.bak"; fi
 done
 ln -sn "$PWD/Copilot/copilot-instructions.md" ~/.copilot/copilot-instructions.md
+ln -sn "$PWD/Copilot/orchestrator-reference.md" ~/.copilot/orchestrator-reference.md
 ln -sn "$PWD/Copilot/agents" ~/.copilot/agents
 ln -sn "$PWD/Copilot/skills/pr-review" ~/.copilot/skills/pr-review
 ```
 
 The loop moves an existing real file or directory to `.bak` (`-n` never overwrites an earlier `.bak`; if one exists, the move is skipped and `ln -sn` refuses). It leaves an existing symlink in place, so `ln -sn` then refuses with "File exists" instead of doing something silent. Plain `ln -s` is risky here: if the target is a directory, or a symlink to one, it exits 0 and creates the link *inside* it.
 
-The agents directory holds `orchestrator.agent.md` too, so the link (or the copy below) installs it with the six workers. Linking the agents directory makes this repo the only source of your user-level agents. Add personal agents here, or copy the files (`cp`) instead of linking. Skills are linked one folder at a time, because `~/.copilot/skills/` may hold other skills too. If `~/.copilot/skills/pr-review` already exists as a real folder, move it out of `~/.copilot/skills/` first (a `.bak` copy left beside it would load as a second skill). Otherwise `ln -sn` creates the link inside it.
+The agents directory holds `orchestrator.agent.md` too, so the link (or the copy below) installs it with the six workers. `orchestrator-reference.md` sits in `~/.copilot/` itself, outside `agents/`, so Copilot never loads it as an agent; the orchestrator reads it at session start and before any side-fix step. Linking the agents directory makes this repo the only source of your user-level agents. Add personal agents here, or copy the files (`cp`) instead of linking. Skills are linked one folder at a time, because `~/.copilot/skills/` may hold other skills too. If `~/.copilot/skills/pr-review` already exists as a real folder, move it out of `~/.copilot/skills/` first (a `.bak` copy left beside it would load as a second skill). Otherwise `ln -sn` creates the link inside it.
 
 Copilot also reads personal skills from `~/.agents/skills/`, so keep other tools' variants of `pr-review` out of it. ([add skills](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-skills))
 
@@ -76,7 +80,7 @@ Unverified: whether the personal `~/.copilot/copilot-instructions.md` loads for 
 
 `copilot-instructions.md` has two parts:
 
-- **Part A (everywhere):** no guessing (gather context, then ask questions and permissions in one early batch), concise replies, and a precedence order: your instruction in the session, then a project workflow skill, then this file.
+- **Part A (everywhere):** no guessing (gather context, then ask questions and permissions in one early batch, through `ask_user`), concise replies, and a precedence order: your instruction in the session, then a project workflow skill, then this file.
 - **Part B (development):** every change gets a ticket, a `<TICKET-ID>/<slug>` branch, and a PR. The work runs as agentic loops (B4): gather context, act, check against ground truth, decide. A loop repeats until its exit test passes, its budget runs out, progress stalls, or it needs your input. Ground truth is outside the model: command output, test results, file content, or a verdict from an agent that did not write the code.
 
 The orchestrator runs the outer loop:
@@ -92,10 +96,11 @@ plan   -> you      the one question batch: questions, permissions, expected fork
 build  -> plan     a blocked unit whose fix fits the plan: re-plan
 verify -> build    in-scope findings and diff-caused gate failures become fix briefs; at most 3 fix rounds
 verify -> build    once review passes, adversarial findings become fix briefs too; from its first pass, every round
-                   counts against its budget of 3; the PR is ready only with its approval, otherwise it ships as a draft
+                   counts against its budget of 7; pass 1 is exhaustive, later passes attack only what changed since the last;
+                   the PR is ready only with its approval, otherwise it ships as a draft
 verify -> plan     a design-level finding: re-plan
 any    -> park     no safe option, exhausted budget, or stall: park the affected units, finish the rest,
-                   and ask in the report (B4 Autonomy); a safe, reversible gap is decided and logged
+                   list them in the report and ask right after it (B4 Autonomy); a safe, reversible gap is decided and logged
 ```
 
 Each phase hands bounded units to workers, and each worker runs its own inner loop:
@@ -111,21 +116,24 @@ build       implementer x N   red, green, check; at most 3 attempts per failing 
 verify      reviewer          fresh every round; findings R1, R2, ... marked closed, open, regressed, or disputed
             verifier          one pass per call; a failing gate re-runs once, a changed result is FLAKY
             adversarial       last, once review passes; fresh every pass; findings S1, S2, ... with exploit paths;
-                              local throwaway PoCs only; at most 3 rounds; the PR is ready only on its approval
+                              local throwaway PoCs only; pass 1 exhaustive, later passes incremental; at most 7 rounds;
+                              the PR is ready only on its approval
 ship        orchestrator      push, PR (stacked when there is more than one; every stack merge gets a verifier and a fresh
                               adversarial before it ships), move the ticket, link both ways;
                               merge bottom-up only if the batch granted it
 report      orchestrator      B7: short sections, each under 250 words where possible, with a merge-order table for stacks
 
-side issue  side-fix          own ticket, branch, and PR in a worktree the orchestrator creates; scaled-down loop with its own adversarial pass, 3 rounds each, spawned in the background; its PR counts only on the orchestrator's own adversarial approve, and side-fix opens it only after that
+side issue  side-fix          own ticket, branch, and PR in a worktree the orchestrator creates; scaled-down loop with its own adversarial pass, 3 fix and 7 adversarial rounds, spawned in the background; its PR counts only on the orchestrator's own adversarial approve, and side-fix opens it only after that
                               cannot spawn: stops at ready for verify; the orchestrator verifies and ships it
 ```
 
 Every worker report starts with `Status: <done|partial|blocked|needs-input> after <n> passes: <reason>`; a report without it counts as `partial`. Workers never ask you anything; they return `needs-input`, and the orchestrator decides it (if a safe, reversible option exists) or parks it for the report. The orchestrator keeps a ledger (B8) of budgets, units and their worker IDs, fix rounds, findings, side tickets, PRs in stack order, your answers, the decisions it made for you, and parked questions. It re-posts the ledger at every phase change except into the report, and rebuilds from it after a context reset.
 
-You hear from the orchestrator twice with something to answer: the question batch after Orient, and the B7 report. In between, it decides safe, reversible gaps itself and logs them, parks anything else, and finishes the rest. The only interrupt is a committed secret. When a session opens more than one PR into the same base, they form one stack (B2): side fixes at the bottom and the main PR on top, opened only after every side-fix has ended. Each PR targets the branch of the one below it, and the report's Merge order table says what to merge first.
+You hear from the orchestrator twice with something to answer: the question batch after Orient, and the parked items it asks right after the B7 report. In between, it decides safe, reversible gaps itself and logs them, parks anything else, and finishes the rest. The only interrupt is a committed secret. When a session opens more than one PR into the same base, they form one stack (B2): side fixes at the bottom and the main PR on top, opened only after every side-fix has ended. Each PR targets the branch of the one below it, and the report's Merge order table says what to merge first.
 
 Two gates protect the workflow itself. First, workflow-control paths (each AI tool's folder, such as `.github/`'s agent files, `.agents/` or `.claude/`, its MCP config, and instruction files such as `AGENTS.md` and `CLAUDE.md`) and git's own config and hooks are checked each time an implementer returns and before every review. The check is best effort, not a sandbox: it catches changes after the fact, and anything it misses can still run. The question batch lists the ones the plan will touch, so you can approve them up front. An unapproved change that is incidental is removed by a fix brief: a file the session created is deleted and a tracked file that was clean before the session is restored, but a file that was already untracked, ignored, or changed before the session is never deleted, overwritten, or restored (a change to it is parked). An unapproved change the ticket needs is parked, and the main PR ships as a draft. An approved change to hooks, settings, MCP config, skills, commands, or the definition of an agent the loop spawns also makes it a draft; only approved plain instruction-file changes proceed. A change to your user-level config files, wherever they live, is parked; so is any change to the main checkout when the work runs in a separate worktree because that config lives in the repo. Second, a pre-existing security issue on a public repo is parked for the report with a private-advisory recommendation, never filed publicly.
+
+Every question comes through Copilot CLI's `ask_user` tool (A1), not response text, with the recommendation first; its per-call limits are not documented, so a large batch may arrive as consecutive calls. Workers do not call it, which is why they return `needs-input`. `--no-ask-user` turns the tool off; then the orchestrator lists the questions in text and says why. The orchestrator's frontmatter has no `tools` line, so it keeps every tool; if you add one, keep `ask_user` reachable in it. ([CLI command reference](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference))
 
 The question batch covers workflow permissions (merge, deploys, new dependencies). Copilot CLI's own tool approvals are separate: a run still pauses on any shell command, file write, or MCP tool you have not allowed. For an unattended run, start the session with `--allow-tool` rules for what the workflow uses, for example `copilot --agent orchestrator --allow-tool='shell(git:*),shell(gh:*),write,<tracker-mcp-server>'`, and keep the B6 rails. `--deny-tool` rules win over allow rules. Unverified: whether these rules also cover the subagents the orchestrator spawns. ([CLI command reference](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference))
 
@@ -152,6 +160,8 @@ Model choice (B9) falls back to configured models here. The `task` tool document
 | Background | `background: true` on side-fix | Chosen per spawn, not in the agent file; the orchestrator spawns side-fix in the background (B3, B9) |
 | Worktree isolation | `isolation: worktree` on side-fix | Per session only (`/new worktree`, `--worktree`); the orchestrator creates `.worktrees/<TICKET-ID>` for side-fix (B3) |
 | Nested subagents | side-fix spawns `reviewer`, `verifier`, and `adversarial`; if it cannot spawn, it stops at ready for verify | Same, with the same fallback; tool filters carry into nested subagents |
+| Question tool | `AskUserQuestion`: 1 to 4 questions per call, 2 to 4 options each | `ask_user`; per-call limits not documented; `--no-ask-user` turns it off |
+| Orchestrator size | No prompt length limit; `CLAUDE.md` kept under 200 lines | Agent prompt at most 30,000 characters (hard), so Side loops moves verbatim to `~/.copilot/orchestrator-reference.md`, which the agent reads |
 | Model selection | `model: inherit`; the orchestrator picks a model per spawn with the Agent tool's `model` parameter (B9) | `model` unset, so it inherits; no documented per-spawn model, so B9 falls back to each agent's configured model (`model` frontmatter or `/subagents`) |
 
 ## Known gaps
@@ -168,6 +178,8 @@ Model choice (B9) falls back to configured models here. The `task` tool document
 - The default subagent depth is 6 in the CLI reference's limits table and 4 for `COPILOT_SUBAGENT_MAX_DEPTH` on the same page. Either way orchestrator, then side-fix, then `reviewer`, `verifier`, or `adversarial` fits. ([CLI command reference](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference))
 - Gates that don't read git excludes (some lint and test globs) can pick up files under `.worktrees/` while a side-fix worktree exists. ([gitignore](https://git-scm.com/docs/gitignore))
 - Unverified: `@relative/path` imports in the personal instructions file. They work in repo `.github/copilot-instructions.md`, `AGENTS.md`, and `CLAUDE.md`. ([custom instructions](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-custom-instructions))
+- The orchestrator's Side loops section lives in `~/.copilot/orchestrator-reference.md`, because the agent prompt limit is 30,000 characters. It binds only if the orchestrator actually reads it: the agent file tells it to at session start and before any side-fix step, but nothing enforces that. If Copilot CLI asks for permission to read a file outside the working directory, allow `~/.copilot/` for the session, or the side loops run without their rules. ([custom agents configuration](https://docs.github.com/en/copilot/reference/custom-agents-configuration))
+- Unverified: whether subagents can call `ask_user`. Workers never do (they return `needs-input`), so this only matters if one ignores that rule. ([CLI command reference](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference))
 - Not part of this port: hooks (`~/.copilot/hooks/*.json`). ([use hooks](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/use-hooks))
 
 ## Per-repo overrides
