@@ -11,6 +11,7 @@ User-level configuration for AI coding agents, one directory per tool. Each dire
 | [`Cursor/`](Cursor/) | Cursor | Settings → Customize → Rules | `~/.cursor/agents/*.md` | `~/.cursor/skills/` |
 | [`Gemini/`](Gemini/) | Gemini CLI | `~/.gemini/GEMINI.md` | `~/.gemini/agents/*.md` | `~/.gemini/skills/` |
 | [`Copilot/`](Copilot/) | GitHub Copilot CLI | `~/.copilot/copilot-instructions.md` (orchestrator Autonomy and Side loops: `~/.copilot/orchestrator-reference.md`) | `~/.copilot/agents/*.agent.md` | `~/.copilot/skills/` |
+| [`Antigravity/`](Antigravity/) | Antigravity (`agy`) | `~/.gemini/config/rules/*.md` | `~/.gemini/config/agents/*.md` | `~/.gemini/config/skills/` |
 | [`OpenCode/`](OpenCode/) | OpenCode | `~/.config/opencode/AGENTS.md` | `~/.config/opencode/agents/*.md` | `~/.config/opencode/skills/` |
 
 `Claude/README.md` explains the workflow in full. Each port's README has install steps, a table of differences from Claude, and known gaps. Install only the tools you use.
@@ -66,16 +67,16 @@ Install each copy into its own tool's skills directory (see the tool's README), 
 
 Section numbers, rules, agent roles, loop contracts, and report formats match across directories. Where a tool lacks a capability, the orchestrator's form, B0, B3, B4's resume, verify-budget, and adversarial-budget lines, B9, and side-fix's hand-off change:
 
-| Capability | Claude | Codex | Cursor | Gemini | Copilot | OpenCode |
-|---|---|---|---|---|---|---|
-| Edit tools removed from read-only agents | Yes | No (prompt only) | Partly (`readonly` on explorer, reviewer, and adversarial) | Yes | Yes | Yes (`permission`) |
-| side-fix runs in the background | Yes | Yes (spawns never block) | Yes | No | Yes, per spawn | Opt-in, experimental |
-| Per-agent worktree | Yes | No | Yes, requested per spawn (worktree or cloud copy) | No | No | No |
-| A subagent can spawn subagents | Yes | V1 no, V2 yes (the port keeps spawning to the orchestrator) | One level below main | No | Yes | No by default (`subagent_depth` defaults to 1); the port does not rely on nesting |
-| Orchestrator form | Main-thread agent (`claude --agent orchestrator`) | `Codex/orchestrator.md` (`~/.codex/orchestrator.md`), read by the main session per B0 | Part C of the global file | Part C of the global file | Agent file (`copilot --agent orchestrator`) | `mode: primary` agent (`opencode --agent orchestrator`) |
-| Hard spawn allowlist on the orchestrator | Opt-in, orchestrator only: `tools` line; drops unlisted MCP tools | No (instructions only) | No (instructions only) | Opt-in, session-wide: `agents.overrides.<name>.enabled: false` | Opt-in, session-wide: `subagents.disabledSubagents` | Yes (`permission.task`) |
-| Resume a worker with its context | Yes (`SendMessage`) | Yes (V1 `send_input`, V2 `followup_task`) | Yes (agent ID) | No (re-spawn) | Finished worker: not documented, re-spawn; `write_agent` messages a running one | Yes (`task_id`) |
-| Pick a subagent's model per spawn | Yes (Agent tool `model`) | Yes (`spawn_agent` `model`, an exact slug; a role file's `model` wins) | Partly: the parent can name a model at launch (parameter and precedence unverified) | No (agent file or `agents.overrides`) | No (agent file or `/subagents`) | No (agent file, else the caller's model) |
+| Capability | Claude | Codex | Cursor | Gemini | Copilot | OpenCode | Antigravity |
+|---|---|---|---|---|---|---|---|
+| Edit tools removed from read-only agents | Yes | No (prompt only) | Partly (`readonly` on explorer, reviewer, and adversarial) | Yes | Yes | Yes (`permission`) | Yes for edit tools; shell restrictions prompt-only |
+| side-fix runs in the background | Yes | Yes (spawns never block) | Yes | No | Yes, per spawn | Opt-in, experimental | Yes |
+| Per-agent worktree | Yes | No | Yes, requested per spawn (worktree or cloud copy) | No | No | No | Temporary native branch workspace; persistent linked worktree for side-fix |
+| A subagent can spawn subagents | Yes | V1 no, V2 yes (the port keeps spawning to the orchestrator) | One level below main | No | Yes | No by default (`subagent_depth` defaults to 1); the port does not rely on nesting | Yes (limit 10) |
+| Orchestrator form | Main-thread agent (`claude --agent orchestrator`) | `Codex/orchestrator.md` (`~/.codex/orchestrator.md`), read by the main session per B0 | Part C of the global file | Part C of the global file | Agent file (`copilot --agent orchestrator`) | `mode: primary` agent (`opencode --agent orchestrator`) | Main agent (`agy --agent orchestrator`) |
+| Hard spawn allowlist on the orchestrator | Opt-in, orchestrator only: `tools` line; drops unlisted MCP tools | No (instructions only) | No (instructions only) | Opt-in, session-wide: `agents.overrides.<name>.enabled: false` | Opt-in, session-wide: `subagents.disabledSubagents` | Yes (`permission.task`) | No (instructions only) |
+| Resume a worker with its context | Yes (`SendMessage`) | Yes (V1 `send_input`, V2 `followup_task`) | Yes (agent ID) | No (re-spawn) | Finished worker: not documented, re-spawn; `write_agent` messages a running one | Yes (`task_id`) | Yes, IDLE via `send_message`; killed cannot resume |
+| Pick a subagent's model per spawn | Yes (Agent tool `model`) | Yes (`spawn_agent` `model`, an exact slug; a role file's `model` wins) | Partly: the parent can name a model at launch (parameter and precedence unverified) | No (agent file or `agents.overrides`) | No (agent file or `/subagents`) | No (agent file, else the caller's model) | Unverified per spawn; configured `inherit`/`flash`/`pro` tiers |
 
 Five fallbacks cover the gaps:
 
@@ -126,6 +127,22 @@ Every hunk should be a tool mechanic:
 
 Diff the workers and skills file by file the same way, for example `diff Claude/skills/pr-review/SKILL.md Gemini/skills/pr-review/SKILL.md`.
 
+Antigravity splits the rules before B4. Rejoin them in order, dropping only YAML frontmatter (no wrapper heading is added):
+
+```bash
+# Use awk to skip the opening YAML document, retaining the entire body.
+body() { awk 'BEGIN { n=0 } /^---$/ && n<2 { n++; next } n>=2 { print }' "$1"; }
+diff Claude/CLAUDE.md <(body Antigravity/rules/dev-workflow-core.md; body Antigravity/rules/dev-workflow-loops.md)
+diff <(body Claude/agents/orchestrator.md) <(body Antigravity/agents/orchestrator.md)
+for role in explorer implementer reviewer verifier adversarial side-fix; do
+  diff "Claude/agents/$role.md" "Antigravity/agents/$role.md"
+done
+diff Claude/skills/pr-review/SKILL.md Antigravity/skills/pr-review/SKILL.md
+wc -c Antigravity/rules/*.md
+```
+
+Expect only native mechanics: tool/global-path names, question schema, A3's native conflict example, B1's native instruction chain, B8's rule limits and explicit reference loading, B3's persistent linked-worktree setup, B4's IDLE resume, B9's configured tiers and tool notes, agent YAML and spawn/workspace instructions, and removal of Claude's local-settings exception in B7/Phase 4. The final native-mechanics paragraph belongs to B9. The PR skill differs only in the global-rules reference and Tool notes. Read every hunk; `diff` exit 1 means differences to inspect, not a failed build. Rule files must each remain below 24,000 bytes, including expanded includes; agents have no documented equivalent cap.
+
 ## Adding a tool
 
 1. From the tool's official docs, find: the global instructions path, the subagent and skills directories and file formats, the supported frontmatter fields, and whether it supports tool restriction, background runs, per-agent worktrees, and nested subagents. Also find whether the main session can run as a custom agent, whether a subagent can be resumed with its context, and whether spawns can be restricted per agent.
@@ -143,6 +160,7 @@ Checked against docs and source in December 2026:
 - OpenCode: an instruction file over 512 KiB is skipped (source).
 - Cursor: keep rule files under 500 lines (best practice).
 - Gemini CLI: none documented.
+- Antigravity: 24,000 bytes per rule including expanded includes; 20,000 tokens total active rules. The port splits before B4, with no includes. No matching agent-size limit is documented ([rules](https://antigravity.google/docs/rules/)).
 
 ## Notes
 
