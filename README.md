@@ -141,7 +141,7 @@ diff Claude/skills/pr-review/SKILL.md Antigravity/skills/pr-review/SKILL.md
 wc -c Antigravity/rules/*.md
 ```
 
-Expect only native mechanics: tool/global-path names, question schema, B3's persistent linked-worktree setup, B4's IDLE resume, B9's configured tiers and tool notes, agent YAML and spawn/workspace instructions, and removal of Claude's local-settings exception in B7/Phase 4. The final native-mechanics paragraph belongs to B9. The PR skill differs only in the global-rules reference and Tool notes. Read every hunk; `diff` exit 1 means differences to inspect, not a failed build. Rule files must each remain below 24,000 bytes, including expanded includes; agents have no documented equivalent cap.
+Expect only native mechanics: tool/global-path names, question schema, A3's native conflict example, B1's native instruction chain, B8's rule limits and explicit reference loading, B3's persistent linked-worktree setup, B4's IDLE resume, B9's configured tiers and tool notes, agent YAML and spawn/workspace instructions, and removal of Claude's local-settings exception in B7/Phase 4. The final native-mechanics paragraph belongs to B9. The PR skill differs only in the global-rules reference and Tool notes. Read every hunk; `diff` exit 1 means differences to inspect, not a failed build. Rule files must each remain below 24,000 bytes, including expanded includes; agents have no documented equivalent cap.
 
 ## Adding a tool
 

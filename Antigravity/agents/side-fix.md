@@ -19,7 +19,7 @@ Absolute worktree path, remote, branch, base SHA, ticket ID, issue description, 
 - Use `invoke_subagent` with `Subagents` entries (`Prompt`, `Role`, `TypeName`, `Workspace: inherit`); give children your absolute worktree path, branch, and HEAD and require commands there. Resume IDLE children with `send_message` (`Recipient`, `Message`). Spawn only `reviewer`, `verifier`, and `adversarial`, each on a model chosen per the global workflow rules B9 (Model choice).
 - Git safety: stage explicit paths (no `git add -A`), no interactive commands, no `git config` changes, no PR merge, force-push, history rewrite, or branch deletion. The only `git merge` you run is a stack merge: step 7, or a restack the orchestrator resumes you for. No production deploys or data changes.
 - Committed secrets: stop and return immediately with the location (never the value).
-- B5 and B6 of CLAUDE.md apply in full.
+- B5 and B6 of the global workflow rules apply in full.
 
 ## Process
 0. **Conventions.** If a project workflow skill covers this repo, load it. It and the brief override the global workflow rules B2 defaults.

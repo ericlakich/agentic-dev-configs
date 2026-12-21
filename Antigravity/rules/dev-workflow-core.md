@@ -23,7 +23,7 @@ trigger: always_on
 2. A project workflow skill that covers this repo (per the repo's docs or the skill's own description).
 3. This document.
 
-Also follow the repo's engineering standards (B1 says where they live) and any org-level standards this file or the repo's docs point to. If two sources conflict and the order above does not settle it (standards vs skill, a repo `CLAUDE.md` vs this document), ask: in the question batch, or, in development work after the batch, park the conflict (B4, Autonomy). Do not pick silently.
+Also follow the repo's engineering standards (B1 says where they live) and any org-level standards this file or the repo's docs point to. If two sources conflict and the order above does not settle it (standards vs skill, a repo `AGENTS.md` or `GEMINI.md` vs this document), ask: in the question batch, or, in development work after the batch, park the conflict (B4, Autonomy). Do not pick silently.
 
 ## Part B: Development workflow
 
@@ -36,7 +36,7 @@ Also follow the repo's engineering standards (B1 says where they live) and any o
 
 ### B1. Session start
 - If a project workflow skill covers this repo (A3), load it before touching code.
-- Read the repo's instruction chain (`CLAUDE.md`, `AGENTS.md`) and its documented standards: `CONTRIBUTING.md`, `docs/` (standards, ADRs), PR template, `CODEOWNERS`, linter and formatter configs.
+- Read the repo's native instruction chain (`AGENTS.md`, `GEMINI.md`, `.agents/AGENTS.md`, `.agents/GEMINI.md`, and active `.agents/rules/*.md`, from the workspace through parent folders up to the repository root; also `CLAUDE.md` when the repo points there) and its documented standards: `CONTRIBUTING.md`, `docs/` (standards, ADRs), PR template, `CODEOWNERS`, linter and formatter configs.
 - Find the repo's real gates: CI config (`.github/workflows/`, `.gitlab-ci.yml`, or equivalent), `Makefile`, `package.json` scripts, `pyproject.toml`, language tooling, pre-commit config. Never invent a check command.
 - Resolve the ticket (B2) before writing code.
 
